@@ -9,6 +9,7 @@ from hydratex.core.shared.equilibrate_phases import EquilibratePhases, Simulatio
 from hydratex.core.solver.converger import ConvergenceResult
 from hydratex.core.solver.pressure_root_solver import PressureSolver
 from hydratex.data.create_guest_bundle import GuestBundle
+from hydratex.utils.execution_timer import measure_execution_time
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +83,7 @@ class EquilibriumSolver:
 
         return pressure_solver.converge()
 
+    @measure_execution_time
     def solve(self) -> PhaseEquilibriumState:
         """
         Executes the equilibrium state solver for given conditions, based on inputs and appropriate search method.

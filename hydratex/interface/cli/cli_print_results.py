@@ -111,6 +111,7 @@ def display_simulation_summary(
     meta_data.add_row("Run Hash", f"{results.run_hash}")
     meta_data.add_row("Simulation ID", f"{results.simulation_id}")
     meta_data.add_row("Simulation Log", f"{results.log_path}")
+    meta_data.add_row("Time Elapsed (ms)", f"{results.elapsed_ms:.4f}")
 
     meta_panel = Panel(meta_data, title="Input Configuration", box=box.ROUNDED)
 

@@ -86,11 +86,13 @@ class Orchestrate:
 
     def _simulation_metadata(self):
 
-        logger_context = self._logger_options()
+        simulation_metadata: SimulationMetadata = SimulationMetadata()
+
+        simulation_metadata.logger = self._logger_options()
 
         assert self.logger is not None
 
-        summary_context = summary_context_generator(
+        simulation_metadata.summary = summary_context_generator(
             sys_config=self.sys_config, sys_condition=self.sys_condition
         )
 
@@ -99,11 +101,6 @@ class Orchestrate:
         )
         self.logger.info(
             "Pressure search algorithm initiated...", extra={"phase": "SIMULATION"}
-        )
-
-        simulation_metadata = SimulationMetadata(
-            logger = logger_context,
-            summary = summary_context
         )
 
         return simulation_metadata
@@ -143,6 +140,8 @@ class SinglePoint(Orchestrate):
             )
 
             phase_equilib_state = equilibrium_state.solve()
+
+            simulation_metadata.time_elapsed = equilibrium_state.solve.last_execution_time
 
             processed_result_cls, _ = self._process_sim_results(
                 phase_equilib_state=phase_equilib_state,

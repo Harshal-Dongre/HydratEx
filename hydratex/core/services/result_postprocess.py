@@ -12,9 +12,9 @@ from hydratex.utils.summary_encode_utils import SimulationSummaryContext
 
 @dataclass
 class SimulationMetadata:
-    logger : LoggerInstanceContext | None
-    summary : SimulationSummaryContext
-
+    logger : LoggerInstanceContext | None = None
+    summary : SimulationSummaryContext | None = None
+    time_elapsed : float | None = None
 
 def _json_serializer(value):
     """Convert NumPy scalars and non-standard floats into strict JSON values."""
@@ -133,6 +133,7 @@ class SimulationSummary:
                     "run_hash": self.run_hash,
                     "json_summary_path": self.json_summary,
                     "log_path": self.log_path,
+                    "time_elapsed": self.elapsed_ms,
                 }
             },
         }
@@ -197,7 +198,7 @@ def build_summary(equilib: PhaseEquilibriumState,
         solver_method=equilib.convergence_metadata.method_used,
         iterations=equilib.convergence_metadata.iterations,
         tolerance=equilib.convergence_metadata.x_tol,
-        elapsed_ms=0.0,
+        elapsed_ms=simulation_metadata.time_elapsed,
         final_chemical_potential_diff=chem_pot_diff,
         # vapor phase
         fugacity_MPa=equilib.phase.vapor_phase.fugacity_vapor,
