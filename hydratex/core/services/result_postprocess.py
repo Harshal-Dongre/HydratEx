@@ -14,7 +14,7 @@ from hydratex.utils.summary_encode_utils import SimulationSummaryContext
 class SimulationMetadata:
     logger : LoggerInstanceContext | None = None
     summary : SimulationSummaryContext | None = None
-    time_elapsed : float | None = None
+    execution_time: float | None = None
 
 def _json_serializer(value):
     """Convert NumPy scalars and non-standard floats into strict JSON values."""
@@ -58,7 +58,7 @@ class SimulationSummary:
     iterations: int = 0
     fallback_used: bool = False
     tolerance: float = 1e-8
-    elapsed_ms: float = 0.0
+    time_elapsed: float = 0.0
     final_chemical_potential_diff: float = 0
 
     # vapor phase
@@ -104,7 +104,7 @@ class SimulationSummary:
                 "method": self.solver_method,
                 "iterations": self.iterations,
                 "fallback_used": self.fallback_used,
-                "elapsed_ms": self.elapsed_ms,
+                "elapsed_ms": self.time_elapsed,
                 "tolerance": self.tolerance,
                 "final_chemical_potential_diff": self.final_chemical_potential_diff,
             },
@@ -133,7 +133,7 @@ class SimulationSummary:
                     "run_hash": self.run_hash,
                     "json_summary_path": self.json_summary,
                     "log_path": self.log_path,
-                    "time_elapsed": self.elapsed_ms,
+                    "time_elapsed_ms": self.time_elapsed,
                 }
             },
         }
@@ -142,19 +142,19 @@ class SimulationSummary:
     def to_row(self):
         """Flat dictionary tailored for pd.DataFrame / Streamlit tables & charts."""
         row: dict = {
-            "T_K": self.T_Kelvin,
-            "P_MPa": self.P_MPa,
-            "converged": self.converged,
-            "hydrate_structure": self.hydrate_structure,
-            "method": self.solver_method,
-            "fugacity_MPa": self.fugacity_MPa,
-            "z_vapor": self.z_vapor,
-            "bulk_chemical_pot": self.bulk_chemical_pot,
-            "aqueous_composition": self.aqueous_composition,
-            "chemical_potential": self.hydrate_chemical_pot,
-            "cage_occupancy_small": self.cage_occupancy_small,
-            "cage_occupancy_large": self.cage_occupancy_large,
-            "hydration_number": self.hydration_number,
+            "Temperature (K)": self.T_Kelvin,
+            "Pressure (MPa)": self.P_MPa,
+            "Convergence status": self.converged,
+            "Hydrate structure": self.hydrate_structure,
+            "Solver method": self.solver_method,
+            "Fugacity (MPa)": self.fugacity_MPa,
+            "Vapor Compressibility": self.z_vapor,
+            "Bulk chemical potential": self.bulk_chemical_pot,
+            "Aqueous composition": self.aqueous_composition,
+            "Hydrate chemical potential": self.hydrate_chemical_pot,
+            "Small cage occupancy": self.cage_occupancy_small,
+            "Large cage occupancy": self.cage_occupancy_large,
+            "Hydration number": self.hydration_number,
         }
 
         return _json_serializer(row)
@@ -185,11 +185,11 @@ def build_summary(equilib: PhaseEquilibriumState,
         P_MPa=equilib.condition.pressure,
 
         # simulation information
-        simulation_id = simulation_metadata.logger.file_name,
+        simulation_id = simulation_metadata.logger.file_stem,
         date_time = str(simulation_metadata.logger.timestamp),
         run_hash = simulation_metadata.summary.short_config_hash,
-        json_summary = simulation_metadata.summary.sanitized_path,
-        log_path = simulation_metadata.logger.sanitized_log_path,
+        json_summary = simulation_metadata.summary.relative_path,
+        log_path = simulation_metadata.logger.relative_path,
 
         # solver state
         converged=equilib.convergence_metadata.success,
@@ -198,7 +198,7 @@ def build_summary(equilib: PhaseEquilibriumState,
         solver_method=equilib.convergence_metadata.method_used,
         iterations=equilib.convergence_metadata.iterations,
         tolerance=equilib.convergence_metadata.x_tol,
-        elapsed_ms=simulation_metadata.time_elapsed,
+        time_elapsed=simulation_metadata.execution_time,
         final_chemical_potential_diff=chem_pot_diff,
         # vapor phase
         fugacity_MPa=equilib.phase.vapor_phase.fugacity_vapor,
@@ -237,21 +237,29 @@ def records_to_dataframe(records: list[SimulationSummary]) -> pd.DataFrame:
 
 
 def process_simulation_results(
-    equilib_results: PhaseEquilibriumState, simulation_metadata: SimulationMetadata
-):
+    equilib_results: PhaseEquilibriumState | list[PhaseEquilibriumState],
+    simulation_metadata: SimulationMetadata
+) -> tuple[list[SimulationSummary], pd.DataFrame]:
     summary_context = simulation_metadata.summary
     out_path = summary_context.full_summary_path
-    rec_instance = build_summary(
-        equilib=equilib_results,
-        simulation_metadata=simulation_metadata,
-    )  # formatted summary
 
-    write_summary_json(records=[rec_instance], summary_path=out_path)
+    if equilib_results is None:
+        states: list[PhaseEquilibriumState] = []
+    elif isinstance(equilib_results, list):
+        states = equilib_results
+    else:
+        states = [equilib_results]
 
-    if not equilib_results:
-            return pd.DataFrame()
+    if not states:
+        return [], pd.DataFrame()
 
-    processed_results = pd.DataFrame([r.to_row() for r in [rec_instance]])
+    result_records: list[SimulationSummary] = [
+        build_summary(equilib=result, simulation_metadata=simulation_metadata)
+        for result in states
+    ]
 
-    return rec_instance, processed_results   
-     
+    write_summary_json(records=result_records, summary_path=out_path)
+
+    processed_results = pd.DataFrame([r.to_row() for r in result_records])
+
+    return result_records, processed_results

@@ -37,7 +37,6 @@ def set_search_method(input_params: InputParameter) -> SearchMethod:
     if temperatures is not None and pressures is not None:
         return SearchMethod.PRESSURE_SEARCH
 
-    print(input_params.is_temp)
     if input_params.is_temp:
         return SearchMethod.PRESSURE_SEARCH
 

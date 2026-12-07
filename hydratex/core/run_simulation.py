@@ -83,7 +83,7 @@ class EquilibriumSolver:
 
         return pressure_solver.converge()
 
-    @measure_execution_time
+    # @measure_execution_time
     def solve(self) -> PhaseEquilibriumState:
         """
         Executes the equilibrium state solver for given conditions, based on inputs and appropriate search method.

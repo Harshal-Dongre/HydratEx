@@ -1,13 +1,14 @@
-from pprint import pprint
 
 import typer
 from rich.panel import Panel
 
 from hydratex.config.input_parameter import InputParameter
 from hydratex.config.system_config import SimulationFlags
+from hydratex.core.exceptions import UnsupportedModelError, UnsupportedRangeError, ConvergenceError
 from hydratex.core.services.batch_orchestrate import BatchOrchestrate
 from hydratex.core.services.point_orchestrate import SinglePoint
 from hydratex.interface.cli.cli_print_results import display_simulation_summary
+from hydratex.utils.clear_log_files import clear_log_files
 from hydratex.utils.console_utils import console
 
 app = typer.Typer()
@@ -81,7 +82,7 @@ def simulate(
         temperature: float = typer.Option(
             298.15,
             "--temp", "-T",
-            help="Temperature (K)"
+            help="Temperature and units"
         ),
         eos_instance: str = typer.Option(
             None,
@@ -104,8 +105,6 @@ def simulate(
             help="Verbose output"
         )
 ):
-
-
     input_params = InputParameter(
         guest_input=safe_lower(guest),
         temperature=temperature,
@@ -118,13 +117,30 @@ def simulate(
         verbose=verbose,
     )
 
-    point = SinglePoint(input_params=input_params,
-                             sim_flags=sim_flags)
-    processed_results = point.orchestrate()
+    try:
+        point = SinglePoint(input_params=input_params,
+                            sim_flags=sim_flags)
+        processed_results, processed_dataframe  = point.run()
 
-    display_simulation_summary(
-        results = processed_results
-    )
+        display_simulation_summary(
+            listed_results=processed_results,
+            df_results=processed_dataframe,
+        )
+
+    except UnsupportedModelError as e:
+        print(e)
+
+    except UnsupportedRangeError as e:
+        print(e)
+
+    except ConvergenceError as e:
+        print(e)
+
+    except ValueError as e:
+        print(e)
+
+    except NotImplementedError as e:
+        print(e)
 
 
 @app.command(name='sweep')
@@ -151,7 +167,7 @@ def batch_simulate(
         is_temp: bool = typer.Option(
             True,
             "--temp/--pressure",
-            help = "Sweep temperature (K) if true, else pressure (MPa)"
+            help="Sweep temperature (K) if true, else pressure (MPa)"
         ),
         eos_instance: str = typer.Option(
             None,
@@ -174,15 +190,14 @@ def batch_simulate(
             help="Save simulation files"
         )
 ):
-
     if low >= high:
         raise typer.BadParameter("--low must be less than --high")
 
     batch_input = InputParameter(
-        guest_input = safe_lower(guest),
-        eos_input= safe_lower(eos_instance),
+        guest_input=safe_lower(guest),
+        eos_input=safe_lower(eos_instance),
         acm_input=safe_lower(acm_instance),
-        is_temp= is_temp,
+        is_temp=is_temp,
         lower_bound=low,
         upper_bound=high,
         step_size=step)
@@ -197,10 +212,27 @@ def batch_simulate(
         sim_flags=sim_flags,
     )
 
-    batch_results = batch.orchestrate()
-    pprint(batch_results)
+    processed_results, processed_result_df  = batch.run()
 
-    
+    display_simulation_summary(
+        listed_results=processed_results,
+        df_results=processed_result_df
+    )
+
+@app.command("clear-logs")
+def clear_logs_cmd(
+    folder: str = typer.Argument(
+        ...,
+        help="Folder to clear output files from, literal 'logs', 'csv', 'json'"
+    )
+):
+    if not typer.confirm(f"Delete *.log files in {folder}?"):
+        typer.echo("Cancelled.")
+        raise typer.Exit()
+
+    clear_log_files(folder)
+    typer.echo("Done.")
+
 def safe_lower(value: str | None):
     return value.lower() if isinstance(value, str) else None
 

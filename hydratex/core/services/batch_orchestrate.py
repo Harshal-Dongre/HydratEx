@@ -1,6 +1,7 @@
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
+import pandas as pd
 
 from hydratex.config.input_parameter import InputParameter
 from hydratex.config.system_conditions import SystemConditions
@@ -11,14 +12,16 @@ from hydratex.core.exceptions import (
     UnsupportedRangeError,
 )
 from hydratex.core.methods.search_methods import SearchMethod, set_search_method
-from hydratex.core.run_simulation import EquilibriumSolver
-from hydratex.core.services.result_postprocess import SimulationMetadata
+from hydratex.core.run_simulation import EquilibriumSolver, PhaseEquilibriumState
+from hydratex.core.services.result_postprocess import SimulationMetadata, process_simulation_results, SimulationSummary
 from hydratex.data.create_guest_bundle import GuestBundle, GuestBundleData
 from hydratex.data.input_validation import validate_input_params
+from hydratex.utils.execution_timer import measure_execution_time
+from hydratex.utils.export_csv import export_formatted_csv
 from hydratex.utils.logging_utils import LoggerManager
 from hydratex.utils.summary_encode_utils import summary_context_generator
 
-
+@measure_execution_time
 def worker_function(
     sys_config: SystemConfig,
     sys_condition: SystemConditions,
@@ -60,6 +63,7 @@ class BatchOrchestrate:
         input_params: InputParameter,
         sim_flags: SimulationFlags,
     ):
+        self.sweep_conditions: list[SystemConditions] = []
         self.input_params = input_params
         self.sim_flags = sim_flags
 
@@ -141,38 +145,52 @@ class BatchOrchestrate:
             3,
         )
 
-        print(f"number of simulation points : {len(values)}")
-
-        sweep_params = [
+        self.sweep_conditions = [
             SystemConditions(temperature=value, pressure=None) for value in values
         ]
 
-        return sweep_params
-
     def _simulation_metadata(self):
 
-        logger_context = self._logger_options()
+        simulation_metadata = SimulationMetadata()
 
-        assert self.logger is not None
+        simulation_metadata.logger = self._logger_options()
 
-        summary_context = summary_context_generator(
-            sys_config=self.sys_config, sys_condition=self.sys_condition
+        simulation_metadata.summary = summary_context_generator(
+            sys_config=self.sys_config,
+            sys_condition=self.sweep_conditions,
+            logger_context=simulation_metadata.logger
         )
 
         self.logger.info(
-            f"Starting HydratEx simulation... at {self.sys_condition.temperature} Kelvin",
+            f"Starting HydratEx sweep ... between the temperature range "
+            f"[{self.sweep_conditions[0].temperature:.4f}K - {self.sweep_conditions[-1].temperature:.4f}K]",
             extra={"phase": "SIMULATION"},
         )
         self.logger.info(
             "Pressure search algorithm initiated...", extra={"phase": "SIMULATION"}
         )
 
-        simulation_metadata = SimulationMetadata(
-            logger=logger_context, summary=summary_context
-        )
         return simulation_metadata
 
+    def _process_sim_results(
+            self,
+            phase_equilib_state,
+            simulation_metadata
+    )-> tuple[list[SimulationSummary], pd.DataFrame] :
+        processed_result, processed_result_df = process_simulation_results(
+            equilib_results=phase_equilib_state,
+            simulation_metadata=simulation_metadata
+        )
 
+        if self.sim_flags.save_files:
+            export_formatted_csv(
+                df=processed_result_df,
+                file_id=simulation_metadata.logger.file_stem
+            )
+
+        return processed_result, processed_result_df
+
+    @measure_execution_time
     def orchestrate(self):
         self._validate_inputs()
 
@@ -182,13 +200,13 @@ class BatchOrchestrate:
 
         self._logger_options()
 
-        sweep_conditions = self._sweep_parameters()
+        self._sweep_parameters()
 
-        # self._simulation_metadata()   #  TODO - fix this for sweep
+        simulation_metadata = self._simulation_metadata()
 
-        results = []
+        batch_results : list[PhaseEquilibriumState] = []
 
-        if len(sweep_conditions) > 100:
+        if len(self.sweep_conditions) > 100:
             with ProcessPoolExecutor() as executor:
                 futures = [
                     executor.submit(
@@ -198,26 +216,33 @@ class BatchOrchestrate:
                         guest_bundle_dict=self.guest_bundle_dict,
                         search_method=self.search_method,
                     )
-                    for condition in sweep_conditions
+                    for condition in self.sweep_conditions
                 ]
 
-                results = [f.result() for f in futures]
+                batch_results = [f.result() for f in futures]
+
 
         else:
-            for condition in sweep_conditions:
+            for condition in self.sweep_conditions:
                 res = worker_function(
                         sys_config=self.sys_config,
                         sys_condition=condition,
                         guest_bundle_dict=self.guest_bundle_dict,
                         search_method=self.search_method, 
                     )
-                results.append(res)
+                batch_results.append(res)
 
-        # TODO - post process results 
+        return batch_results, simulation_metadata
 
-        quick_results = [res.condition for res in results] 
 
-        return quick_results
+    def run(self):
 
-        # TODO - CLI output
+        batch_results, simulation_metadata = self.orchestrate()
+        simulation_metadata.execution_time = type(self).orchestrate.last_execution_time
+
+        processed_result, processed_result_df = self._process_sim_results(
+            phase_equilib_state=batch_results,
+            simulation_metadata=simulation_metadata)
+
+        return processed_result, processed_result_df
         

@@ -6,11 +6,9 @@ from pathlib import Path
 
 @dataclass(frozen=True)
 class LoggerInstanceContext:
-
-
-    sanitized_log_path: str
+    relative_path: str
     timestamp: datetime
-    file_name: str | None
+    file_stem: str | None
     log_path: Path | None
 
 
@@ -67,11 +65,9 @@ class LoggerManager:
 
         # File handler (created only if save_files is True)
         if save_files:
-            log_dir = cls._project_root / "logs"
+            log_dir = cls._project_root / "outputs" / "logs"
             log_dir.mkdir(parents=True, exist_ok=True)
             cls._log_path = log_dir / f"{cls._run_file_ID}.log"
-
-            print(f"Logging to {cls._log_path}")
 
             file_handler = logging.FileHandler(cls._log_path, mode="a")
             file_formatter = logging.Formatter(
@@ -97,25 +93,24 @@ class LoggerManager:
     @classmethod
     def get_run_metadata(cls) -> LoggerInstanceContext | None:
 
-
         if cls._run_file_ID is None:
             return None
 
-        sanitized_path = (
-            str(cls._log_path).replace(str(cls._project_root), "<HydratEx Root>", 1)
+        relative_log_path = (
+            cls._log_path.resolve().relative_to(cls._project_root.resolve()).as_posix()
             if cls._log_path is not None
             else "'save-files' option disabled"
         )
+
         return LoggerInstanceContext(
             log_path=cls._log_path,
-            sanitized_log_path=sanitized_path,
+            relative_path=relative_log_path,
             timestamp=cls._run_datetime,
-            file_name=cls._run_file_ID,
+            file_stem=cls._run_file_ID,
         )
 
     @classmethod
     def get_phase_logger(cls, phase: str = "GENERAL") -> logging.LoggerAdapter:
-
 
         base = logging.getLogger()
         return logging.LoggerAdapter(base, {"phase": phase})

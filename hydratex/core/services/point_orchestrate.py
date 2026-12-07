@@ -15,6 +15,8 @@ from hydratex.core.services.result_postprocess import (
 )
 from hydratex.data.create_guest_bundle import GuestBundle, GuestBundleData
 from hydratex.data.input_validation import validate_input_params
+from hydratex.utils.execution_timer import measure_execution_time
+from hydratex.utils.export_csv import export_formatted_csv
 from hydratex.utils.logging_utils import LoggerManager
 from hydratex.utils.summary_encode_utils import summary_context_generator
 
@@ -90,10 +92,10 @@ class Orchestrate:
 
         simulation_metadata.logger = self._logger_options()
 
-        assert self.logger is not None
-
         simulation_metadata.summary = summary_context_generator(
-            sys_config=self.sys_config, sys_condition=self.sys_condition
+            sys_config=self.sys_config,
+            sys_condition=[self.sys_condition],
+            logger_context=simulation_metadata.logger,
         )
 
         self.logger.info(
@@ -105,61 +107,67 @@ class Orchestrate:
 
         return simulation_metadata
 
-    @staticmethod
-    def _process_sim_results(phase_equilib_state, simulation_metadata):
-        processed_result_cls, processed_result_df = process_simulation_results(
+    def _process_sim_results(
+            self,
+            phase_equilib_state,
+            simulation_metadata,
+    ):
+
+        processed_result, processed_result_df = process_simulation_results(
             equilib_results=phase_equilib_state,
             simulation_metadata=simulation_metadata
         )
 
-        return processed_result_cls, processed_result_df
+        if self.sim_flags.save_files:
+            export_formatted_csv(
+                df=processed_result_df,
+                file_id=simulation_metadata.logger.file_stem
+            )
+
+        return processed_result, processed_result_df
 
 
 class SinglePoint(Orchestrate):
 
+    @measure_execution_time
     def orchestrate(self):
 
-        try:
+        self._validate_inputs()
 
-            self._validate_inputs()
+        self._set_sys_condition()
 
-            self._set_sys_condition()
+        self._set_search_method()
 
-            self._set_search_method()
+        simulation_metadata = self._simulation_metadata()
 
-            simulation_metadata = self._simulation_metadata()
+        self._build_guest_bundle()
 
-            self._build_guest_bundle()
+        # Run Simulation
+        equilibrium_state = EquilibriumSolver(
+            sys_config=self.sys_config,
+            sys_condition=self.sys_condition,
+            guest_bundle_dict=self.guest_bundle_dict,
+            search_method=self.search_method,
+        )
 
-            # Run Simulation
-            equilibrium_state = EquilibriumSolver(
-                sys_config=self.sys_config,
-                sys_condition=self.sys_condition,
-                guest_bundle_dict=self.guest_bundle_dict, 
-                search_method=self.search_method,
-            )
+        phase_equilib_state = equilibrium_state.solve()
 
-            phase_equilib_state = equilibrium_state.solve()
+        return phase_equilib_state, simulation_metadata
 
-            simulation_metadata.time_elapsed = equilibrium_state.solve.last_execution_time
 
-            processed_result_cls, _ = self._process_sim_results(
+    def run(self):
+
+        phase_equilib_state, simulation_metadata = self.orchestrate()
+        simulation_metadata.execution_time = type(self).orchestrate.last_execution_time
+
+        if phase_equilib_state.convergence_metadata.success:
+            processed_result, processed_result_df = self._process_sim_results(
                 phase_equilib_state=phase_equilib_state,
-                simulation_metadata = simulation_metadata
+                simulation_metadata = simulation_metadata,
             )
-            return processed_result_cls
+            return processed_result, processed_result_df
 
-        except UnsupportedModelError as e:
-            print(e)
-
-        except UnsupportedRangeError as e:
-            print(e)
-
-        except ConvergenceError as e:
-            print(e)
-
-        except ValueError as e:
-            print(e)
-
-        except NotImplementedError as e:
-            print(e)
+        else:
+            raise ConvergenceError(
+                f"The system for {self.sys_config.primary_guest.code.upper()} did not converge at {self.sys_condition.temperature} Kelvin."
+            )
