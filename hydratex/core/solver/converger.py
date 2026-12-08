@@ -174,8 +174,11 @@ class ConvergenceMethod:
                 pressure_min=pressure_min, pressure_max=pressure_max
             )
 
+            del_mu_values = []
+
             for k in range(len(pressures)):
-                del_mu_values[k] = np.array([del_mu_pressure_func(pressures[k])])
+                val = float(np.asarray(del_mu_pressure_func(pressures[k])).item())
+                del_mu_values.append(val)
                 del_mu_pressure_func_counter += 1
 
             differences = [

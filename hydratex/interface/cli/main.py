@@ -160,7 +160,7 @@ def batch_simulate(
             help="Upper sweep bound"
         ),
         step: float = typer.Option(
-            ...,
+            1.00,
             "--step", "-S",
             help="Step size"
         ),
@@ -185,7 +185,7 @@ def batch_simulate(
             help="Generate detailed logs"
         ),  # TODO Show detailed logs in Streamlit console
         save_files: bool = typer.Option(
-            False,
+            True,
             "--save_files", "-sf",
             help="Save simulation files"
         )
@@ -231,7 +231,6 @@ def clear_logs_cmd(
         raise typer.Exit()
 
     clear_log_files(folder)
-    typer.echo("Done.")
 
 def safe_lower(value: str | None):
     return value.lower() if isinstance(value, str) else None

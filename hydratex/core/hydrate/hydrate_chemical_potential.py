@@ -1,5 +1,5 @@
 import numpy as np
-from attr import dataclass
+from dataclasses import dataclass
 
 from hydratex.config.system_conditions import EquilibriumConditions, SystemConditions
 from hydratex.config.system_config import SystemConfig

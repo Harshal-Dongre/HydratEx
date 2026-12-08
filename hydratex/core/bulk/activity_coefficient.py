@@ -2,7 +2,7 @@ import logging
 from abc import ABC, abstractmethod
 
 import numpy as np
-from attr import dataclass
+from dataclasses import dataclass
 from scipy.constants import gas_constant
 
 from hydratex.config.system_conditions import EquilibriumConditions, SystemConditions
