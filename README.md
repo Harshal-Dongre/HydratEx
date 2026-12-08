@@ -14,16 +14,11 @@
 Clone the repository and install the core package:
 
 ```bash
-git clone [https://github.com/Harshal-Dongre/HydratEx.git](https://github.com/Harshal-Dongre/HydratEx.git)
+git clone https://github.com/Harshal-Dongre/HydratEx.git
 cd HydratEx
 pip install .
 ```
 
-For local development with editable source installs and optional development dependencies:
-
-```bash
-pip install -e ".[dev]"
-```
 
 ## Usage
 
@@ -53,7 +48,7 @@ hydratex sweep C2H6 --low 275 --high 280 --step 1.0
 | `--step` | `-S` | Temperature step size (K). Default: `1.0`. |
 | `--eos` | `-E` | Equation of State model (see table below). |
 | `--acm` | `-A` | Activity Coefficient model (see table below). |
-| `--save_files` | `-sf` | Save intermediate and output files to disk. |
+| `--save_files` | `-sf` | Save intermediate and output files to disk (default: `false` for `sim`, `true` for `sweep`). |
 | `--verbose` | `-v` | Enable detailed logging output. |
 
 ### Equation of State (EOS) Models
@@ -90,7 +85,6 @@ hydratex sweep C2H6 --low 275 --high 280 --step 1.0
 
 ## Contributing
 
-Contributions and bug reports are welcome. Please open an issue with a minimal reproducible example (guest species, `T`, `P`, and chosen EOS/ACM models).
 Contributions and bug reports are welcome. Please open an issue with a minimal reproducible example (guest species, `T`, `P`, and chosen EOS/ACM models) and follow `CONTRIBUTING.md`.
 
 ## License
