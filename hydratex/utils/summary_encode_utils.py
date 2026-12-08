@@ -6,8 +6,7 @@ from pathlib import Path
 
 from hydratex.utils.logging_utils import LoggerInstanceContext
 
-project_root = Path(__file__).resolve().parent.parent
-
+project_root = Path.cwd()
 
 from hydratex.config.system_conditions import SystemConditions
 from hydratex.config.system_config import SystemConfig

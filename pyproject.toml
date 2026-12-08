@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Modular command-line thermodynamic simulator for gas hydrates"
 readme = "README.md"
 requires-python = ">=3.12"
-license = { text = "MIT"}
+license = { text = "MIT" }
 
 dependencies = [
     "typer[all]",
@@ -28,13 +28,30 @@ hydratex = "hydratex.interface.cli.main:app"
 docs = [
     "mkdocs-material",
     "mkdocstrings",
-    "mkdocstrings-python"
+    "mkdocstrings-python",
 ]
 dev = [
     "pytest",
     "ruff",
 ]
 all = [
-  "hydratex[dev,docs]",
+    "hydratex[dev,docs]",
 ]
 
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["hydratex*"]
+
+[tool.setuptools.package-data]
+hydratex = [
+    "*.db",
+    "*.json",
+    "*.yaml",
+    "*.yml",
+    "*.toml",
+    "**/*.db",
+    "**/*.json",
+    "**/*.yaml",
+    "**/*.yml",
+    "**/*.toml",
+]

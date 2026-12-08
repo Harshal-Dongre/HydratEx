@@ -6,10 +6,8 @@ import yaml
 logger = logging.getLogger(__name__)
 
 # paths - sys_operate_cond configuration and property database
-current_dir = Path(__file__).resolve().parent
-project_root = current_dir.parent
-default_config_path = project_root / "config" / "config.yaml"
-
+project_root = Path.cwd()
+default_config_path = project_root/"hydratex"/"config"/"config.yaml"
 
 def load_default_config(path: Path = default_config_path) -> dict:
     logger.debug(f"Loading default config from Path:'{path}'")

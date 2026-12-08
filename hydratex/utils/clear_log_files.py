@@ -3,9 +3,8 @@ from pathlib import Path
 
 import typer
 
-parent_dir = Path(__file__).resolve().parent.parent
-output_dir = parent_dir / 'outputs'
-
+parent_dir = Path.cwd()
+output_dir = parent_dir / "Outputs"
 
 def clear_log_files(
         folder: str,

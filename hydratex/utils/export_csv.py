@@ -2,8 +2,7 @@ import ast
 from pathlib import Path
 import pandas as pd
 
-project_root = Path(__file__).resolve().parent.parent
-
+project_root = Path.cwd()
 
 def _parse_dict(value) -> dict | None:
     """Return a dict if value is a dict or dict-like string, else None."""

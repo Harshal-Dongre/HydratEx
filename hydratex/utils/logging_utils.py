@@ -42,7 +42,7 @@ class LoggerManager:
         if cls._initialized:
             return
 
-        cls._project_root = Path(__file__).resolve().parent.parent
+        cls._project_root = Path.cwd()
         root_logger = logging.getLogger()
 
         # Root and file capture INFO when saving; console only prints INFO when verbose=True
@@ -65,7 +65,7 @@ class LoggerManager:
 
         # File handler (created only if save_files is True)
         if save_files:
-            log_dir = cls._project_root / "outputs" / "logs"
+            log_dir = cls._project_root/"outputs"/"logs"
             log_dir.mkdir(parents=True, exist_ok=True)
             cls._log_path = log_dir / f"{cls._run_file_ID}.log"
 
