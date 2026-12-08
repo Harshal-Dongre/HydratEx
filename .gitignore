@@ -37,4 +37,5 @@ Thumbs.db
 # Logs
 /hydratex/log/
 /hydratex/logs/
+/hydratex/outputs/
 *.log

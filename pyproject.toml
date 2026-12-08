@@ -13,7 +13,7 @@ license = { text = "MIT"}
 dependencies = [
     "typer[all]",
     "rich",
-    "numpy",
+    "numpy>=1.26,<2.3",
     "scipy",
     "numba",
     "pandas",
@@ -29,5 +29,12 @@ docs = [
     "mkdocs-material",
     "mkdocstrings",
     "mkdocstrings-python"
+]
+dev = [
+    "pytest",
+    "ruff",
+]
+all = [
+  "hydratex[dev,docs]",
 ]
 
